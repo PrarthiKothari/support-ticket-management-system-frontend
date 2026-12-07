@@ -1,18 +1,7 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  ListFilter,
-  ShieldCheck,
-  TicketCheck,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2, ListFilter, ShieldCheck, TicketCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const HIGHLIGHTS = [
   {

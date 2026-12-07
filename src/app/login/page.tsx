@@ -4,7 +4,7 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = {
   title: "Sign In | Support Ticket Management System",
-  description: "Sign in to view and manage your support tickets.",
+  description: "Sign in to view and manage your support tickets."
 };
 
 export default function LoginPage() {

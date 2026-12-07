@@ -32,7 +32,7 @@ export function LoginForm() {
     }
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const validation = validateLoginForm(values);
@@ -67,7 +67,7 @@ export function LoginForm() {
   }
 
   return (
-    <Card>
+    <Card className="bg-card/85 backdrop-blur-md">
       <CardHeader className="space-y-1">
         <CardTitle className="text-xl">Sign in</CardTitle>
         <CardDescription>
