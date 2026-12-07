@@ -17,9 +17,10 @@ import { TicketSummaryCards } from "@/components/tickets/ticket-summary-cards";
 import { SortableTableHead, TicketEmptyState } from "@/components/tickets/ticket-table-parts";
 import { TicketToolbar, type SortOptionValue } from "@/components/tickets/ticket-toolbar";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { ApiError } from "@/lib/api/error";
 import { formatShortDate } from "@/lib/format";
 import type { TicketFormValues } from "@/lib/validators/ticket";
-import { createTicket, getUserTickets, requestTicketDeletion, updateTicket } from "@/services/ticket.service";
+import { createTicket, getTicketById, getUserTickets, requestTicketDeletion, updateTicket } from "@/services/ticket.service";
 import type { SortOrder, Ticket, TicketCounts, TicketPriority, TicketSortField, TicketStatus } from "@/types/ticket";
 
 const EMPTY_COUNTS: TicketCounts = {
@@ -43,16 +44,14 @@ export function UserDashboard() {
   );
   const [refreshTick, setRefreshTick] = React.useState(0);
 
-  // Filter, search, sort & pagination state
   const [search, setSearch] = React.useState("");
   const [status, setStatus] = React.useState<TicketStatus | "ALL">("ALL");
   const [priority, setPriority] = React.useState<TicketPriority | "ALL">("ALL");
   const [sortBy, setSortBy] = React.useState<TicketSortField>("createdAt");
-  const [sortOrder, setSortOrder] = React.useState<SortOrder>("desc");
+  const [sortOrder, setSortOrder] = React.useState<SortOrder>("DESC");
   const [page, setPage] = React.useState(1);
   const [limit, setLimit] = React.useState(5);
 
-  // Dialog states
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingTicket, setEditingTicket] = React.useState<Ticket | null>(null);
   const [viewingTicket, setViewingTicket] = React.useState<Ticket | null>(null);
@@ -89,7 +88,7 @@ export function UserDashboard() {
     if (!user || user.role !== "USER" || !queryKey) return;
     let cancelled = false;
 
-    getUserTickets(user.id, {
+    getUserTickets({
       search,
       status,
       priority,
@@ -115,6 +114,9 @@ export function UserDashboard() {
           error instanceof Error ? error.message : "Failed to load tickets.";
         toast.error("Unable to load tickets", { description: message });
         setLoadedQueryKey(queryKey);
+        if (error instanceof ApiError && error.status === 401) {
+          router.replace("/login");
+        }
       });
 
     return () => {
@@ -130,6 +132,7 @@ export function UserDashboard() {
     sortOrder,
     page,
     limit,
+    router,
   ]);
 
   const isLoading = queryKey !== null && loadedQueryKey !== queryKey;
@@ -152,10 +155,10 @@ export function UserDashboard() {
 
   function handleHeaderSort(field: TicketSortField) {
     if (sortBy === field) {
-      setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+      setSortOrder((prev) => (prev === "ASC" ? "DESC" : "ASC"));
     } else {
       setSortBy(field);
-      setSortOrder(field === "title" ? "asc" : "desc");
+      setSortOrder(field === "title" ? "ASC" : "DESC");
     }
     setPage(1);
   }
@@ -170,16 +173,33 @@ export function UserDashboard() {
     setFormOpen(true);
   }
 
+  function openTicketDetails(ticket: Ticket) {
+    setViewingTicket(ticket);
+    void getTicketById(ticket.id)
+      .then((fresh) => {
+        setViewingTicket((current) =>
+          current?.id === fresh.id ? fresh : current
+        );
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          toast.error("Session expired", { description: error.message });
+          setViewingTicket(null);
+          router.replace("/login");
+        }
+      });
+  }
+
   async function handleFormSubmit(values: TicketFormValues) {
     if (!user) return;
     try {
       if (editingTicket) {
-        await updateTicket(user.id, editingTicket.id, values);
+        await updateTicket(editingTicket.id, values);
         toast.success("Ticket updated", {
           description: `"${values.title}" has been updated.`,
         });
       } else {
-        await createTicket(user.id, values);
+        await createTicket(values);
         toast.success("Ticket created", {
           description: `"${values.title}" has been submitted with Open status.`,
         });
@@ -189,26 +209,38 @@ export function UserDashboard() {
       setEditingTicket(null);
       setRefreshTick((prev) => prev + 1);
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Failed to save ticket.";
-      toast.error("Action failed", { description: message });
+      const description =
+        error instanceof ApiError && error.details.length > 1
+          ? error.details.join(" • ")
+          : error instanceof Error
+            ? error.message
+            : "Failed to save ticket.";
+      toast.error("Action failed", { description });
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace("/login");
+      }
     }
   }
 
   async function handleConfirmDeleteRequest(ticket: Ticket, reason?: string) {
     if (!user) return;
     try {
-      await requestTicketDeletion(user.id, ticket.id, { reason });
+      const result = await requestTicketDeletion(ticket.id, { reason });
       toast.success("Deletion request sent", {
-        description: `Admins have been notified to review "${ticket.title}".`,
+        description: result.message,
       });
       setRefreshTick((prev) => prev + 1);
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to send deletion request.";
-      toast.error("Request failed", { description: message });
+      const description =
+        error instanceof ApiError && error.details.length > 1
+          ? error.details.join(" • ")
+          : error instanceof Error
+            ? error.message
+            : "Unable to send deletion request.";
+      toast.error("Request failed", { description });
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace("/login");
+      }
     }
   }
 
@@ -353,7 +385,7 @@ export function UserDashboard() {
                       <TableCell className="min-w-48 max-w-xs whitespace-normal">
                         <button
                           type="button"
-                          onClick={() => setViewingTicket(ticket)}
+                          onClick={() => openTicketDetails(ticket)}
                           className="text-left font-medium text-foreground hover:text-primary hover:underline"
                         >
                           {ticket.title}
@@ -379,7 +411,7 @@ export function UserDashboard() {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() => setViewingTicket(ticket)}
+                            onClick={() => openTicketDetails(ticket)}
                             aria-label={`View ${ticket.title}`}
                             title="View details"
                           >

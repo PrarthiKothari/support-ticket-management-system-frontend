@@ -1,29 +1,29 @@
 "use client";
 
 import * as React from "react";
-import { getCurrentUser } from "@/services/auth.service";
+import { AUTH_CHANGE_EVENT, getSessionUser, SESSION_USER_STORAGE_KEY } from "@/lib/auth-session";
 import type { User } from "@/types/auth";
 
 let cachedRaw: string | null = null;
 let cachedUser: User | null = null;
 
 function subscribe(callback: () => void): () => void {
-  window.addEventListener("stms-auth-change", callback);
+  window.addEventListener(AUTH_CHANGE_EVENT, callback);
   window.addEventListener("storage", callback);
   return () => {
-    window.removeEventListener("stms-auth-change", callback);
+    window.removeEventListener(AUTH_CHANGE_EVENT, callback);
     window.removeEventListener("storage", callback);
   };
 }
 
 function getSnapshot(): User | null {
   if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem("stms_mock_current_user");
+  const raw = window.localStorage.getItem(SESSION_USER_STORAGE_KEY);
   if (raw === cachedRaw) {
     return cachedUser;
   }
   cachedRaw = raw;
-  cachedUser = getCurrentUser();
+  cachedUser = getSessionUser();
   return cachedUser;
 }
 
@@ -38,4 +38,3 @@ export function useCurrentUser(): User | null | undefined {
     getServerSnapshot
   );
 }
-

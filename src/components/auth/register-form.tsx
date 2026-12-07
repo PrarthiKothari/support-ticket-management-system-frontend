@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/auth/password-input";
+import { ApiError } from "@/lib/api/error";
 import { validateRegisterForm, type RegisterFieldErrors } from "@/lib/validators/auth";
 import { registerUser } from "@/services/auth.service";
 import type { RegisterDto, RegisterFormValues } from "@/types/auth";
@@ -55,17 +56,21 @@ export function RegisterForm() {
 
     setIsSubmitting(true);
     try {
-      await registerUser(payload);
-      toast.success("Account created", {
-        description: "You can now sign in with your credentials."
+      const { message, user } = await registerUser(payload);
+      toast.success(message, {
+        description: `Welcome, ${user.name}!`,
       });
       setValues(INITIAL_VALUES);
       setErrors({});
-      router.push("/login");
+      router.push(user.role === "ADMIN" ? "/admin" : "/dashboard");
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unable to create account. Please try again.";
-      toast.error("Registration failed", { description: message });
+      const description =
+        error instanceof ApiError && error.details.length > 1
+          ? error.details.join(" • ")
+          : error instanceof Error
+            ? error.message
+            : "Unable to create account. Please try again.";
+      toast.error("Registration failed", { description });
     } finally {
       setIsSubmitting(false);
     }

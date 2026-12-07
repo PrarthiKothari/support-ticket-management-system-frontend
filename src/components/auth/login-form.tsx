@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/auth/password-input";
+import { ApiError } from "@/lib/api/error";
 import { validateLoginForm, type LoginFieldErrors } from "@/lib/validators/auth";
 import { loginUser } from "@/services/auth.service";
 import type { LoginDto } from "@/types/auth";
@@ -52,15 +53,19 @@ export function LoginForm() {
 
     setIsSubmitting(true);
     try {
-      const user = await loginUser(payload);
-      toast.success("Signed in successfully", {
-        description: `Welcome back, ${user.name}.`
+      const { message, user } = await loginUser(payload);
+      toast.success(message, {
+        description: `Welcome back, ${user.name}.`,
       });
       router.push(user.role === "ADMIN" ? "/admin" : "/dashboard");
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unable to sign in. Please try again.";
-      toast.error("Sign in failed", { description: message });
+      const description =
+        error instanceof ApiError && error.details.length > 1
+          ? error.details.join(" • ")
+          : error instanceof Error
+            ? error.message
+            : "Unable to sign in. Please try again.";
+      toast.error("Sign in failed", { description });
     } finally {
       setIsSubmitting(false);
     }

@@ -44,7 +44,7 @@ export type TicketSortField =
   | "priority"
   | "status";
 
-export type SortOrder = "asc" | "desc";
+export type SortOrder = "ASC" | "DESC";
 
 export interface TicketQueryParams {
   search?: string;

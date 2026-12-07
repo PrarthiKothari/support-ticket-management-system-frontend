@@ -17,8 +17,9 @@ import { TicketSummaryCards } from "@/components/tickets/ticket-summary-cards";
 import { SortableTableHead, TicketEmptyState } from "@/components/tickets/ticket-table-parts";
 import { TicketToolbar, type SortOptionValue } from "@/components/tickets/ticket-toolbar";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { ApiError } from "@/lib/api/error";
 import { formatShortDate } from "@/lib/format";
-import { getAllTickets, softDeleteTicket, updateTicketStatus } from "@/services/ticket.service";
+import { getAllTickets, getTicketById, softDeleteTicket, updateTicketStatus } from "@/services/ticket.service";
 import type { SortOrder, Ticket, TicketCounts, TicketPriority, TicketSortField, TicketStatus } from "@/types/ticket";
 
 const EMPTY_COUNTS: TicketCounts = {
@@ -49,7 +50,7 @@ export function AdminDashboard() {
   const [priority, setPriority] = React.useState<TicketPriority | "ALL">("ALL");
   const [deletionRequestsOnly, setDeletionRequestsOnly] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<TicketSortField>("createdAt");
-  const [sortOrder, setSortOrder] = React.useState<SortOrder>("desc");
+  const [sortOrder, setSortOrder] = React.useState<SortOrder>("DESC");
   const [page, setPage] = React.useState(1);
   const [limit, setLimit] = React.useState(5);
 
@@ -115,6 +116,13 @@ export function AdminDashboard() {
           error instanceof Error ? error.message : "Failed to load tickets.";
         toast.error("Unable to load tickets", { description: message });
         setLoadedQueryKey(queryKey);
+        if (error instanceof ApiError) {
+          if (error.status === 401) {
+            router.replace("/login");
+          } else if (error.status === 403) {
+            router.replace("/dashboard");
+          }
+        }
       });
 
     return () => {
@@ -131,6 +139,7 @@ export function AdminDashboard() {
     sortOrder,
     page,
     limit,
+    router,
   ]);
 
   const isLoading = queryKey !== null && loadedQueryKey !== queryKey;
@@ -157,19 +166,36 @@ export function AdminDashboard() {
 
   function handleHeaderSort(field: TicketSortField) {
     if (sortBy === field) {
-      setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+      setSortOrder((prev) => (prev === "ASC" ? "DESC" : "ASC"));
     } else {
       setSortBy(field);
-      setSortOrder(field === "title" ? "asc" : "desc");
+      setSortOrder(field === "title" ? "ASC" : "DESC");
     }
     setPage(1);
+  }
+
+  function openTicketDetails(ticket: Ticket) {
+    setViewingTicket(ticket);
+    void getTicketById(ticket.id)
+      .then((fresh) => {
+        setViewingTicket((current) =>
+          current?.id === fresh.id ? fresh : current
+        );
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 401) {
+          toast.error("Session expired", { description: error.message });
+          setViewingTicket(null);
+          router.replace("/login");
+        }
+      });
   }
 
   async function handleStatusChange(ticket: Ticket, nextStatus: TicketStatus) {
     if (ticket.status === nextStatus) return;
     setUpdatingStatusId(ticket.id);
     try {
-      const updated = await updateTicketStatus(ticket.id, {status: nextStatus});
+      const updated = await updateTicketStatus(ticket.id, { status: nextStatus });
       toast.success("Status updated", {
         description: `"${ticket.title}" moved to ${updated.status}.`,
       });
@@ -180,6 +206,9 @@ export function AdminDashboard() {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to update status.";
       toast.error("Update failed", { description: message });
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace("/login");
+      }
     } finally {
       setUpdatingStatusId(null);
     }
@@ -187,9 +216,9 @@ export function AdminDashboard() {
 
   async function handleConfirmSoftDelete(ticket: Ticket) {
     try {
-      await softDeleteTicket(ticket.id);
+      const result = await softDeleteTicket(ticket.id);
       toast.success("Ticket soft-deleted", {
-        description: `"${ticket.title}" has been soft-deleted.`,
+        description: result.message || `"${ticket.title}" has been soft-deleted.`,
       });
       if (viewingTicket?.id === ticket.id) {
         setViewingTicket(null);
@@ -199,6 +228,9 @@ export function AdminDashboard() {
       const message =
         error instanceof Error ? error.message : "Failed to delete ticket.";
       toast.error("Delete failed", { description: message });
+      if (error instanceof ApiError && error.status === 401) {
+        router.replace("/login");
+      }
     }
   }
 
@@ -333,7 +365,7 @@ export function AdminDashboard() {
                       <TableCell className="min-w-52 max-w-xs whitespace-normal">
                         <button
                           type="button"
-                          onClick={() => setViewingTicket(ticket)}
+                          onClick={() => openTicketDetails(ticket)}
                           className="text-left font-medium text-foreground hover:text-primary hover:underline"
                         >
                           {ticket.title}
@@ -395,7 +427,7 @@ export function AdminDashboard() {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() => setViewingTicket(ticket)}
+                            onClick={() => openTicketDetails(ticket)}
                             aria-label={`View ${ticket.title}`}
                             title="View details"
                           >

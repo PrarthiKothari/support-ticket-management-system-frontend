@@ -6,7 +6,7 @@ export function SortIndicator({ active, order } : {
   order: SortOrder;
 }) {
   if (!active) return <ArrowUpDown className="size-3.5 text-muted-foreground" />;
-  return order === "asc" ? (
+  return order === "ASC" ? (
     <ArrowUp className="size-3.5 text-primary" />
   ) : (
     <ArrowDown className="size-3.5 text-primary" />

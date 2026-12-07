@@ -3,19 +3,8 @@
 import { AlertTriangle, ArrowUpDown, RotateCcw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type {
-  SortOrder,
-  TicketPriority,
-  TicketSortField,
-  TicketStatus,
-} from "@/types/ticket";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { SortOrder, TicketPriority, TicketSortField, TicketStatus } from "@/types/ticket";
 
 export type SortOptionValue = `${TicketSortField}:${SortOrder}`;
 
@@ -63,16 +52,18 @@ export function TicketToolbar({
           aria-label="Search tickets by title"
         />
         {search && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onSearchChange("")}
-            aria-label="Clear search"
-            className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </Button>
+          <div className="absolute inset-y-0 right-1.5 z-10 flex items-center">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => onSearchChange("")}
+              aria-label="Clear search"
+              className="cursor-pointer text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </Button>
+          </div>
         )}
       </div>
 
@@ -121,14 +112,14 @@ export function TicketToolbar({
             <SelectValue placeholder="Sort by" />
           </SelectTrigger>
           <SelectContent position="popper">
-            <SelectItem value="createdAt:desc">Newest First</SelectItem>
-            <SelectItem value="createdAt:asc">Oldest First</SelectItem>
-            <SelectItem value="updatedAt:desc">Recently Updated</SelectItem>
-            <SelectItem value="priority:desc">Priority: High to Low</SelectItem>
-            <SelectItem value="priority:asc">Priority: Low to High</SelectItem>
-            <SelectItem value="status:asc">Status: Open to Resolved</SelectItem>
-            <SelectItem value="title:asc">Title: A to Z</SelectItem>
-            <SelectItem value="title:desc">Title: Z to A</SelectItem>
+            <SelectItem value="createdAt:DESC">Newest First</SelectItem>
+            <SelectItem value="createdAt:ASC">Oldest First</SelectItem>
+            <SelectItem value="updatedAt:DESC">Recently Updated</SelectItem>
+            <SelectItem value="priority:DESC">Priority: High to Low</SelectItem>
+            <SelectItem value="priority:ASC">Priority: Low to High</SelectItem>
+            <SelectItem value="status:ASC">Status: Open to Resolved</SelectItem>
+            <SelectItem value="title:ASC">Title: A to Z</SelectItem>
+            <SelectItem value="title:DESC">Title: Z to A</SelectItem>
           </SelectContent>
         </Select>
 

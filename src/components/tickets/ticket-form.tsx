@@ -6,19 +6,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  validateTicketForm,
-  type TicketFieldErrors,
-  type TicketFormValues,
-} from "@/lib/validators/ticket";
+import { validateTicketForm, type TicketFieldErrors, type TicketFormValues } from "@/lib/validators/ticket";
 import type { Ticket, TicketPriority } from "@/types/ticket";
 
 interface TicketFormProps {
@@ -150,14 +140,6 @@ export function TicketForm({
           <p className="text-xs text-destructive">{errors.priority}</p>
         )}
       </div>
-
-      {!isEditing && (
-        <p className="text-xs text-muted-foreground">
-          New tickets are created with status{" "}
-          <span className="font-medium text-foreground">Open</span> and linked
-          to your account.
-        </p>
-      )}
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         {onCancel && (

@@ -1,17 +1,21 @@
-import type {
-  CreateTicketDto,
-  PaginatedTicketsResponse,
-  RequestDeleteTicketDto,
-  Ticket,
-  TicketCounts,
-  TicketPriority,
-  TicketQueryParams,
-  TicketStatus,
-  UpdateTicketDto,
-  UpdateTicketStatusDto,
-} from "@/types/ticket";
+import api from "@/lib/api/client";
+import { executeApiRequest } from "@/lib/api/error";
+import type { CreateTicketDto, PaginatedTicketsResponse, RequestDeleteTicketDto, Ticket, TicketPriority, TicketQueryParams, TicketStatus, UpdateTicketDto, UpdateTicketStatusDto } from "@/types/ticket";
 
-const MOCK_TICKETS_STORAGE_KEY = "stms_mock_tickets";
+interface BackendTicketsPageResponse {
+  data?: unknown[];
+  meta?: {
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+  };
+  statusCounts?: {
+    Open?: number;
+    "In Progress"?: number;
+    Resolved?: number;
+  };
+}
 
 const PRIORITY_RANK: Record<TicketPriority, number> = {
   Low: 1,
@@ -25,157 +29,85 @@ const STATUS_RANK: Record<TicketStatus, number> = {
   Resolved: 3,
 };
 
-const DEFAULT_SEED_TICKETS: Ticket[] = [
-  {
-    id: "7a1d0f20-4c9a-4f10-8f01-000000000001",
-    title: "Cannot connect to office VPN",
-    description:
-      "Getting a connection timeout error when logging into the VPN from home after the latest OS update.",
-    status: "Open",
-    priority: "High",
-    userId: "550e8400-e29b-41d4-a716-446655440001",
-    deleteRequested: false,
-    deleteReason: null,
-    deleteRequestedAt: null,
-    deletedAt: null,
-    createdAt: "2026-12-01T10:15:00.000Z",
-    updatedAt: "2026-12-01T10:15:00.000Z",
-  },
-  {
-    id: "7a1d0f20-4c9a-4f10-8f01-000000000002",
-    title: "Request access to billing analytics dashboard",
-    description:
-      "Need read-only access to the monthly billing metrics view for Q4 reconciliation.",
-    status: "In Progress",
-    priority: "Medium",
-    userId: "550e8400-e29b-41d4-a716-446655440001",
-    deleteRequested: false,
-    deleteReason: null,
-    deleteRequestedAt: null,
-    deletedAt: null,
-    createdAt: "2026-12-02T14:30:00.000Z",
-    updatedAt: "2026-12-03T09:20:00.000Z",
-  },
-  {
-    id: "7a1d0f20-4c9a-4f10-8f01-000000000003",
-    title: "Email signature formatting broken on Outlook",
-    description:
-      "Company logo appears stretched in Outlook desktop client when replying to external threads.",
-    status: "Resolved",
-    priority: "Low",
-    userId: "550e8400-e29b-41d4-a716-446655440001",
-    deleteRequested: false,
-    deleteReason: null,
-    deleteRequestedAt: null,
-    deletedAt: null,
-    createdAt: "2026-11-28T08:45:00.000Z",
-    updatedAt: "2026-11-30T16:00:00.000Z",
-  },
-  {
-    id: "7a1d0f20-4c9a-4f10-8f01-000000000004",
-    title: "SSO login loop on staging portal",
-    description:
-      "Signing in through Google Workspace redirects back to the login screen continuously.",
-    status: "Open",
-    priority: "High",
-    userId: "550e8400-e29b-41d4-a716-446655440002",
-    deleteRequested: true,
-    deleteReason: "Duplicate ticket created by mistake",
-    deleteRequestedAt: "2026-12-04T11:00:00.000Z",
-    deletedAt: null,
-    createdAt: "2026-12-04T10:50:00.000Z",
-    updatedAt: "2026-12-04T11:00:00.000Z",
-  },
-  {
-    id: "7a1d0f20-4c9a-4f10-8f01-000000000005",
-    title: "Two-factor SMS codes delayed over 5 minutes",
-    description:
-      "Verification SMS messages arrive after the 5-minute expiration window during morning peak hours.",
-    status: "In Progress",
-    priority: "High",
-    userId: "550e8400-e29b-41d4-a716-446655440002",
-    deleteRequested: false,
-    deleteReason: null,
-    deleteRequestedAt: null,
-    deletedAt: null,
-    createdAt: "2026-12-05T08:15:00.000Z",
-    updatedAt: "2026-12-05T10:30:00.000Z",
-  },
-  {
-    id: "7a1d0f20-4c9a-4f10-8f01-000000000006",
-    title: "Update onboarding checklist PDF link",
-    description:
-      "The link on the internal help page still points to the 2025 onboarding PDF.",
-    status: "Resolved",
-    priority: "Low",
-    userId: "550e8400-e29b-41d4-a716-446655440003",
-    deleteRequested: false,
-    deleteReason: null,
-    deleteRequestedAt: null,
-    deletedAt: null,
-    createdAt: "2026-11-25T12:00:00.000Z",
-    updatedAt: "2026-11-26T09:10:00.000Z",
-  },
-];
-
-function getStoredTickets(): Ticket[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(MOCK_TICKETS_STORAGE_KEY);
-    if (!raw) {
-      saveStoredTickets(DEFAULT_SEED_TICKETS);
-      return DEFAULT_SEED_TICKETS;
-    }
-    return JSON.parse(raw) as Ticket[];
-  } catch {
-    return DEFAULT_SEED_TICKETS;
-  }
+function asNullableString(value: unknown): string | null {
+  return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-function saveStoredTickets(tickets: Ticket[]): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(MOCK_TICKETS_STORAGE_KEY, JSON.stringify(tickets));
+function normalizeTicket(raw: unknown): Ticket {
+  const item = raw as Record<string, unknown>;
+  return {
+    id: String(item.id ?? ""),
+    title: String(item.title ?? ""),
+    description: String(item.description ?? ""),
+    status: item.status as TicketStatus,
+    priority: item.priority as TicketPriority,
+    userId: String(item.userId ?? ""),
+    deleteRequested: Boolean(item.deleteRequested),
+    deleteReason: asNullableString(item.deleteReason),
+    deleteRequestedAt: asNullableString(item.deleteRequestedAt),
+    deletedAt: asNullableString(item.deletedAt),
+    createdAt: String(item.createdAt ?? ""),
+    updatedAt: String(item.updatedAt ?? ""),
+  };
 }
 
-function computeCounts(tickets: Ticket[]): TicketCounts {
-  return tickets.reduce<TicketCounts>(
-    (acc, ticket) => {
-      acc.total += 1;
-      if (ticket.status === "Open") acc.open += 1;
-      else if (ticket.status === "In Progress") acc.inProgress += 1;
-      else if (ticket.status === "Resolved") acc.resolved += 1;
-      if (ticket.deleteRequested) acc.deleteRequested += 1;
-      return acc;
-    },
-    { total: 0, open: 0, inProgress: 0, resolved: 0, deleteRequested: 0 }
-  );
+function buildTicketQuery(params: TicketQueryParams) {
+  const trimmedSearch = params.search?.trim();
+  return {
+    page: params.page ?? 1,
+    limit: params.limit ?? 5,
+    sortBy: params.sortBy ?? "createdAt",
+    sortOrder: params.sortOrder ?? "DESC",
+    ...(params.status && params.status !== "ALL"
+      ? { status: params.status }
+      : {}),
+    ...(params.priority && params.priority !== "ALL"
+      ? { priority: params.priority }
+      : {}),
+    ...(trimmedSearch ? { search: trimmedSearch } : {}),
+  };
 }
 
-function queryTicketsList(
-  sourceTickets: Ticket[],
-  params: TicketQueryParams
+function mapPaginatedResponse(
+  raw: BackendTicketsPageResponse | undefined,
+  deleteRequestedCount = 0
 ): PaginatedTicketsResponse {
-  const counts = computeCounts(sourceTickets);
+  const data = Array.isArray(raw?.data) ? raw.data.map(normalizeTicket) : [];
+  const open = raw?.statusCounts?.Open ?? 0;
+  const inProgress = raw?.statusCounts?.["In Progress"] ?? 0;
+  const resolved = raw?.statusCounts?.Resolved ?? 0;
+
+  return {
+    data,
+    total: raw?.meta?.total ?? data.length,
+    page: Math.max(1, raw?.meta?.page ?? 1),
+    limit: Math.max(1, raw?.meta?.limit ?? 5),
+    totalPages: Math.max(1, raw?.meta?.totalPages ?? 1),
+    counts: {
+      total: open + inProgress + resolved,
+      open,
+      inProgress,
+      resolved,
+      deleteRequested: deleteRequestedCount,
+    },
+  };
+}
+
+function filterSortPaginateTickets(
+  tickets: Ticket[],
+  params: TicketQueryParams
+): Omit<PaginatedTicketsResponse, "counts"> {
   const search = params.search?.trim().toLowerCase() ?? "";
   const status = params.status ?? "ALL";
   const priority = params.priority ?? "ALL";
   const sortBy = params.sortBy ?? "createdAt";
-  const sortOrder = params.sortOrder ?? "desc";
+  const sortOrder = params.sortOrder ?? "DESC";
   const limit = Math.max(1, params.limit ?? 5);
 
-  const filtered = sourceTickets.filter((ticket) => {
-    if (search && !ticket.title.toLowerCase().includes(search)) {
-      return false;
-    }
-    if (status !== "ALL" && ticket.status !== status) {
-      return false;
-    }
-    if (priority !== "ALL" && ticket.priority !== priority) {
-      return false;
-    }
-    if (params.deletionRequestsOnly && !ticket.deleteRequested) {
-      return false;
-    }
+  const filtered = tickets.filter((ticket) => {
+    if (search && !ticket.title.toLowerCase().includes(search)) return false;
+    if (status !== "ALL" && ticket.status !== status) return false;
+    if (priority !== "ALL" && ticket.priority !== priority) return false;
     return true;
   });
 
@@ -194,221 +126,189 @@ function queryTicketsList(
       comparison =
         new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     }
-    return sortOrder === "asc" ? comparison : -comparison;
+    return sortOrder === "ASC" ? comparison : -comparison;
   });
 
   const total = sorted.length;
   const totalPages = Math.max(1, Math.ceil(total / limit));
-  const safePage = Math.min(Math.max(1, params.page ?? 1), totalPages);
-  const startIndex = (safePage - 1) * limit;
-  const data = sorted.slice(startIndex, startIndex + limit);
+  const page = Math.min(Math.max(1, params.page ?? 1), totalPages);
+  const start = (page - 1) * limit;
 
   return {
-    data,
+    data: sorted.slice(start, start + limit),
     total,
-    page: safePage,
+    page,
     limit,
     totalPages,
-    counts,
   };
 }
 
-/**
- * Fetches paginated, filtered, and sorted tickets owned by the given user.
- * Frontend-only mode; replace with GET /tickets later.
- */
 export async function getUserTickets(
-  userId: string,
   params: TicketQueryParams
 ): Promise<PaginatedTicketsResponse> {
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  const ownedTickets = getStoredTickets().filter(
-    (ticket) => ticket.userId === userId && ticket.deletedAt === null
+  const result = await executeApiRequest(
+    () => api.GET("/tickets", { params: { query: buildTicketQuery(params) } }),
+    "Failed to load tickets."
   );
-  return queryTicketsList(ownedTickets, params);
+
+  const body = result.data as unknown as BackendTicketsPageResponse | undefined;
+  return mapPaginatedResponse(body);
 }
 
-/**
- * Creates a new ticket for the given user with default status "Open".
- * Frontend-only mode; replace with POST /tickets later.
- */
-export async function createTicket(
-  userId: string,
-  payload: CreateTicketDto
-): Promise<Ticket> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const now = new Date().toISOString();
-  const newTicket: Ticket = {
-    id: crypto.randomUUID(),
-    title: payload.title.trim(),
-    description: payload.description.trim(),
-    status: "Open",
-    priority: payload.priority ?? "Medium",
-    userId,
-    deleteRequested: false,
-    deleteReason: null,
-    deleteRequestedAt: null,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
-  };
+export async function getTicketById(ticketId: string): Promise<Ticket> {
+  const result = await executeApiRequest(
+    () => api.GET("/tickets/{id}", { params: { path: { id: ticketId } } }),
+    "Failed to load ticket details."
+  );
 
-  const existing = getStoredTickets();
-  saveStoredTickets([newTicket, ...existing]);
-  return newTicket;
+  if (!result.data) {
+    throw new Error("Ticket details were not returned by the server.");
+  }
+
+  return normalizeTicket(result.data);
 }
 
-/**
- * Updates an existing ticket owned by the user.
- * Frontend-only mode; replace with PATCH /tickets/:id later.
- */
+export async function createTicket(payload: CreateTicketDto): Promise<Ticket> {
+  const result = await executeApiRequest(
+    () =>
+      api.POST("/tickets", {
+        body: {
+          title: payload.title.trim(),
+          description: payload.description.trim(),
+          priority: payload.priority ?? "Medium",
+        },
+      }),
+    "Failed to create ticket."
+  );
+
+  if (!result.data) {
+    throw new Error("Created ticket was not returned by the server.");
+  }
+
+  return normalizeTicket(result.data);
+}
+
 export async function updateTicket(
-  userId: string,
   ticketId: string,
   payload: UpdateTicketDto
 ): Promise<Ticket> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const tickets = getStoredTickets();
-  const index = tickets.findIndex(
-    (ticket) =>
-      ticket.id === ticketId &&
-      ticket.userId === userId &&
-      ticket.deletedAt === null
+  const result = await executeApiRequest(
+    () =>
+      api.PATCH("/tickets/{id}", {
+        params: { path: { id: ticketId } },
+        body: {
+          ...(payload.title !== undefined
+            ? { title: payload.title.trim() }
+            : {}),
+          ...(payload.description !== undefined
+            ? { description: payload.description.trim() }
+            : {}),
+          ...(payload.priority !== undefined
+            ? { priority: payload.priority }
+            : {}),
+        },
+      }),
+    "Failed to update ticket."
   );
 
-  if (index === -1) {
-    throw new Error("Ticket not found or you do not have permission to edit it.");
+  if (!result.data) {
+    throw new Error("Updated ticket was not returned by the server.");
   }
 
-  const current = tickets[index];
-  const updated: Ticket = {
-    ...current,
-    title: payload.title !== undefined ? payload.title.trim() : current.title,
-    description:
-      payload.description !== undefined
-        ? payload.description.trim()
-        : current.description,
-    priority: payload.priority ?? current.priority,
-    updatedAt: new Date().toISOString(),
-  };
-
-  const nextTickets = [...tickets];
-  nextTickets[index] = updated;
-  saveStoredTickets(nextTickets);
-  return updated;
+  return normalizeTicket(result.data);
 }
 
-/**
- * Marks a user's ticket as having a deletion request for admin review.
- * Frontend-only mode; replace with POST /tickets/:id/delete-request later.
- */
 export async function requestTicketDeletion(
-  userId: string,
   ticketId: string,
   payload: RequestDeleteTicketDto
-): Promise<Ticket> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const tickets = getStoredTickets();
-  const index = tickets.findIndex(
-    (ticket) =>
-      ticket.id === ticketId &&
-      ticket.userId === userId &&
-      ticket.deletedAt === null
+): Promise<{ message: string; ticket?: Ticket }> {
+  const trimmedReason = payload.reason?.trim();
+  const result = await executeApiRequest(
+    () =>
+      api.POST("/tickets/{id}/request-delete", {
+        params: { path: { id: ticketId } },
+        body: trimmedReason ? { reason: trimmedReason } : {},
+      }),
+    "Unable to submit deletion request."
   );
 
-  if (index === -1) {
-    throw new Error("Ticket not found.");
-  }
-
-  const current = tickets[index];
-  if (current.deleteRequested) {
-    throw new Error("Deletion has already been requested for this ticket.");
-  }
-
-  const now = new Date().toISOString();
-  const updated: Ticket = {
-    ...current,
-    deleteRequested: true,
-    deleteReason: payload.reason?.trim() ? payload.reason.trim() : null,
-    deleteRequestedAt: now,
-    updatedAt: now,
+  const body = result.data as unknown as
+    | { message?: string; ticket?: unknown }
+    | undefined;
+  return {
+    message: body?.message ?? "Delete request submitted to admin",
+    ticket: body?.ticket ? normalizeTicket(body.ticket) : undefined,
   };
-
-  const nextTickets = [...tickets];
-  nextTickets[index] = updated;
-  saveStoredTickets(nextTickets);
-  return updated;
 }
 
-/**
- * Fetches paginated, filtered, and sorted tickets across all users (Admin).
- * Frontend-only mode; replace with GET /tickets later.
- */
 export async function getAllTickets(
   params: TicketQueryParams
 ): Promise<PaginatedTicketsResponse> {
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  const activeTickets = getStoredTickets().filter(
-    (ticket) => ticket.deletedAt === null
-  );
-  return queryTicketsList(activeTickets, params);
+  const [adminResult, deleteRequestsResult] = await Promise.all([
+    executeApiRequest(
+      () =>
+        api.GET("/tickets/admin", {
+          params: { query: buildTicketQuery(params) },
+        }),
+      "Failed to load tickets."
+    ),
+    executeApiRequest(
+      () => api.GET("/tickets/delete-requests"),
+      "Failed to load deletion requests."
+    ),
+  ]);
+
+  const deleteRequests = Array.isArray(deleteRequestsResult.data)
+    ? deleteRequestsResult.data.map(normalizeTicket)
+    : [];
+
+  const adminBody = adminResult.data as unknown as
+    | BackendTicketsPageResponse
+    | undefined;
+  const adminPage = mapPaginatedResponse(adminBody, deleteRequests.length);
+
+  if (params.deletionRequestsOnly) {
+    const filteredPage = filterSortPaginateTickets(deleteRequests, params);
+    return {
+      ...filteredPage,
+      counts: adminPage.counts,
+    };
+  }
+
+  return adminPage;
 }
 
-/**
- * Updates a ticket's status (Admin only).
- * Frontend-only mode; replace with PATCH /tickets/:id/status later.
- */
 export async function updateTicketStatus(
   ticketId: string,
   payload: UpdateTicketStatusDto
 ): Promise<Ticket> {
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  const tickets = getStoredTickets();
-  const index = tickets.findIndex(
-    (ticket) => ticket.id === ticketId && ticket.deletedAt === null
+  const result = await executeApiRequest(
+    () =>
+      api.PATCH("/tickets/{id}/status", {
+        params: { path: { id: ticketId } },
+        body: { status: payload.status },
+      }),
+    "Failed to update ticket status."
   );
 
-  if (index === -1) {
-    throw new Error("Ticket not found.");
+  if (!result.data) {
+    throw new Error("Updated ticket was not returned by the server.");
   }
 
-  const updated: Ticket = {
-    ...tickets[index],
-    status: payload.status,
-    updatedAt: new Date().toISOString(),
-  };
-
-  const nextTickets = [...tickets];
-  nextTickets[index] = updated;
-  saveStoredTickets(nextTickets);
-  return updated;
+  return normalizeTicket(result.data);
 }
 
-/**
- * Soft-deletes a ticket (Admin only).
- * Frontend-only mode; replace with DELETE /tickets/:id later.
- */
-export async function softDeleteTicket(ticketId: string): Promise<Ticket> {
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  const tickets = getStoredTickets();
-  const index = tickets.findIndex(
-    (ticket) => ticket.id === ticketId && ticket.deletedAt === null
+export async function softDeleteTicket(
+  ticketId: string
+): Promise<{ message: string }> {
+  const result = await executeApiRequest(
+    () =>
+      api.DELETE("/tickets/{id}", {
+        params: { path: { id: ticketId } },
+      }),
+    "Failed to delete ticket."
   );
 
-  if (index === -1) {
-    throw new Error("Ticket not found or already deleted.");
-  }
-
-  const now = new Date().toISOString();
-  const updated: Ticket = {
-    ...tickets[index],
-    deletedAt: now,
-    updatedAt: now,
-  };
-
-  const nextTickets = [...tickets];
-  nextTickets[index] = updated;
-  saveStoredTickets(nextTickets);
-  return updated;
+  const body = result.data as unknown as { message?: string } | undefined;
+  return { message: body?.message ?? "Ticket soft deleted successfully" };
 }
-

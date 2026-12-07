@@ -14,10 +14,16 @@ export function Navbar() {
   const user = useCurrentUser();
 
   async function handleLogout() {
-    await logoutUser();
-    toast.success("Signed out", {
-      description: "You have been logged out.",
-    });
+    try {
+      const { message } = await logoutUser();
+      toast.success(message, {
+        description: "You have been signed out.",
+      });
+    } catch (error) {
+      const description =
+        error instanceof Error ? error.message : "Signed out locally.";
+      toast.info("Signed out", { description });
+    }
     router.push("/login");
   }
 
