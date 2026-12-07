@@ -31,6 +31,10 @@ export function TicketDetailDialog({
   if (!ticket) return null;
 
   const resolvedCreatorName = creatorName ?? ticket.creatorName ?? "User";
+  const showRequestDelete = Boolean(
+    onRequestDelete && ticket.status === "Open" && !ticket.deleteRequested
+  );
+  const showEdit = Boolean(onEdit && ticket.status === "Open");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -112,10 +116,10 @@ export function TicketDetailDialog({
           </dl>
         </div>
 
-        {(onEdit || onRequestDelete || extraFooter) && (
+        {(showEdit || showRequestDelete || extraFooter) && (
           <DialogFooter className="pt-2">
             {extraFooter}
-            {onRequestDelete && !ticket.deleteRequested && (
+            {showRequestDelete && onRequestDelete && (
               <Button
                 type="button"
                 variant="destructive"
@@ -128,7 +132,7 @@ export function TicketDetailDialog({
                 Request Deletion
               </Button>
             )}
-            {onEdit && ticket.status !== "Resolved" && (
+            {showEdit && onEdit && (
               <Button
                 type="button"
                 onClick={() => {

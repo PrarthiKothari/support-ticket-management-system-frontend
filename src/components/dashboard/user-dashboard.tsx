@@ -169,14 +169,25 @@ export function UserDashboard() {
   }
 
   function openEditDialog(ticket: Ticket) {
-    if (ticket.status === "Resolved") {
-      toast.error("Cannot edit resolved ticket", {
-        description: "Resolved tickets cannot be edited.",
+    if (ticket.status !== "Open") {
+      toast.error("Ticket cannot be edited", {
+        description: "Tickets that are In Progress or Resolved cannot be edited.",
       });
       return;
     }
     setEditingTicket(ticket);
     setFormOpen(true);
+  }
+
+  function openDeleteRequestDialog(ticket: Ticket) {
+    if (ticket.status !== "Open") {
+      toast.error("Deletion request not allowed", {
+        description:
+          "Tickets that are In Progress or Resolved cannot be requested for deletion.",
+      });
+      return;
+    }
+    setDeletingTicket(ticket);
   }
 
   function openTicketDetails(ticket: Ticket) {
@@ -428,11 +439,11 @@ export function UserDashboard() {
                             variant="ghost"
                             size="icon-sm"
                             onClick={() => openEditDialog(ticket)}
-                            disabled={ticket.status === "Resolved"}
+                            disabled={ticket.status !== "Open"}
                             aria-label={`Edit ${ticket.title}`}
                             title={
-                              ticket.status === "Resolved"
-                                ? "Resolved tickets cannot be edited"
+                              ticket.status !== "Open"
+                                ? "Only Open tickets can be edited"
                                 : "Edit ticket"
                             }
                           >
@@ -442,13 +453,17 @@ export function UserDashboard() {
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            onClick={() => setDeletingTicket(ticket)}
-                            disabled={ticket.deleteRequested}
+                            onClick={() => openDeleteRequestDialog(ticket)}
+                            disabled={
+                              ticket.status !== "Open" || ticket.deleteRequested
+                            }
                             aria-label={`Request deletion for ${ticket.title}`}
                             title={
                               ticket.deleteRequested
                                 ? "Deletion already requested"
-                                : "Request deletion"
+                                : ticket.status !== "Open"
+                                  ? "Only Open tickets can be requested for deletion"
+                                  : "Request deletion"
                             }
                             className="text-destructive hover:text-destructive"
                           >
@@ -495,7 +510,7 @@ export function UserDashboard() {
           if (!nextOpen) setViewingTicket(null);
         }}
         onEdit={openEditDialog}
-        onRequestDelete={(ticket) => setDeletingTicket(ticket)}
+        onRequestDelete={openDeleteRequestDialog}
       />
 
       <DeleteRequestDialog
