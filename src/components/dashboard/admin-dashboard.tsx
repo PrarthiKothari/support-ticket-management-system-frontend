@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { SoftDeleteDialog } from "@/components/tickets/soft-delete-dialog";
+import { DeleteTicketDialog } from "@/components/tickets/delete-ticket-dialog";
 import { DeletionRequestedBadge, TicketPriorityBadge } from "@/components/tickets/ticket-badges";
 import { TicketDetailDialog } from "@/components/tickets/ticket-detail-dialog";
 import { TicketPagination } from "@/components/tickets/ticket-pagination";
@@ -19,7 +19,7 @@ import { TicketToolbar, type SortOptionValue } from "@/components/tickets/ticket
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError } from "@/lib/api/error";
 import { formatShortDate } from "@/lib/format";
-import { getAllTickets, getTicketById, softDeleteTicket, updateTicketStatus } from "@/services/ticket.service";
+import { deleteTicket, getAllTickets, getTicketById, updateTicketStatus } from "@/services/ticket.service";
 import type { SortOrder, Ticket, TicketCounts, TicketPriority, TicketSortField, TicketStatus } from "@/types/ticket";
 
 const EMPTY_COUNTS: TicketCounts = {
@@ -179,7 +179,9 @@ export function AdminDashboard() {
     void getTicketById(ticket.id)
       .then((fresh) => {
         setViewingTicket((current) =>
-          current?.id === fresh.id ? fresh : current
+          current?.id === fresh.id
+            ? { ...fresh, creatorName: fresh.creatorName ?? current.creatorName }
+            : current
         );
       })
       .catch((error: unknown) => {
@@ -200,7 +202,10 @@ export function AdminDashboard() {
         description: `"${ticket.title}" moved to ${updated.status}.`,
       });
       if (viewingTicket?.id === ticket.id) {
-        setViewingTicket(updated);
+        setViewingTicket({
+          ...updated,
+          creatorName: updated.creatorName ?? ticket.creatorName,
+        });
       }
       setRefreshTick((prev) => prev + 1);
     } catch (error) {
@@ -214,11 +219,11 @@ export function AdminDashboard() {
     }
   }
 
-  async function handleConfirmSoftDelete(ticket: Ticket) {
+  async function handleConfirmDelete(ticket: Ticket) {
     try {
-      const result = await softDeleteTicket(ticket.id);
-      toast.success("Ticket soft-deleted", {
-        description: result.message || `"${ticket.title}" has been soft-deleted.`,
+      await deleteTicket(ticket.id);
+      toast.success("Ticket deleted", {
+        description: `"${ticket.title}" has been deleted.`,
       });
       if (viewingTicket?.id === ticket.id) {
         setViewingTicket(null);
@@ -277,7 +282,7 @@ export function AdminDashboard() {
           <CardTitle>All Support Tickets</CardTitle>
           <CardDescription>
             Ticket content is read-only for administrators. You can update
-            statuses and soft-delete requested tickets.
+            statuses and delete requested tickets.
           </CardDescription>
         </CardHeader>
 
@@ -370,8 +375,8 @@ export function AdminDashboard() {
                         >
                           {ticket.title}
                         </button>
-                        <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                          User: {ticket.userId}
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          Created by {ticket.creatorName ?? "Unknown User"}
                         </p>
                         {ticket.deleteRequested && (
                           <div className="mt-1.5 space-y-1">
@@ -440,8 +445,8 @@ export function AdminDashboard() {
                             }
                             size="icon-sm"
                             onClick={() => setDeletingTicket(ticket)}
-                            aria-label={`Soft delete ${ticket.title}`}
-                            title="Soft delete ticket"
+                            aria-label={`Delete ${ticket.title}`}
+                            title="Delete ticket"
                             className={
                               ticket.deleteRequested
                                 ? undefined
@@ -475,6 +480,7 @@ export function AdminDashboard() {
 
       <TicketDetailDialog
         ticket={viewingTicket}
+        creatorName={viewingTicket?.creatorName ?? "Unknown User"}
         open={Boolean(viewingTicket)}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setViewingTicket(null);
@@ -516,20 +522,20 @@ export function AdminDashboard() {
                 }}
               >
                 <Trash2 />
-                Soft Delete
+                Delete
               </Button>
             </div>
           )
         }
       />
 
-      <SoftDeleteDialog
+      <DeleteTicketDialog
         ticket={deletingTicket}
         open={Boolean(deletingTicket)}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setDeletingTicket(null);
         }}
-        onConfirm={handleConfirmSoftDelete}
+        onConfirm={handleConfirmDelete}
       />
     </main>
   );

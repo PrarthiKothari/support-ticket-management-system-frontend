@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Calendar, Clock, Hash, Pencil, Trash2, User } from "lucide-react";
+import { Calendar, Clock, Pencil, Trash2, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
@@ -11,6 +11,7 @@ import type { Ticket } from "@/types/ticket";
 
 interface TicketDetailDialogProps {
   ticket: Ticket | null;
+  creatorName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit?: (ticket: Ticket) => void;
@@ -20,6 +21,7 @@ interface TicketDetailDialogProps {
 
 export function TicketDetailDialog({
   ticket,
+  creatorName,
   open,
   onOpenChange,
   onEdit,
@@ -27,6 +29,8 @@ export function TicketDetailDialog({
   extraFooter,
 }: TicketDetailDialogProps) {
   if (!ticket) return null;
+
+  const resolvedCreatorName = creatorName ?? ticket.creatorName ?? "User";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,7 +45,8 @@ export function TicketDetailDialog({
             {ticket.title}
           </DialogTitle>
           <DialogDescription>
-            Submitted on {formatDateTime(ticket.createdAt)}
+            Submitted by {resolvedCreatorName} on{" "}
+            {formatDateTime(ticket.createdAt)}
           </DialogDescription>
         </DialogHeader>
 
@@ -74,23 +79,13 @@ export function TicketDetailDialog({
 
           <Separator />
 
-          <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-            <div className="flex items-start gap-2">
-              <Hash className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">Ticket ID</dt>
-                <dd className="truncate font-mono text-foreground">
-                  {ticket.id}
-                </dd>
-              </div>
-            </div>
-
+          <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
             <div className="flex items-start gap-2">
               <User className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
               <div className="min-w-0">
-                <dt className="text-muted-foreground">Created By (User ID)</dt>
-                <dd className="truncate font-mono text-foreground">
-                  {ticket.userId}
+                <dt className="text-muted-foreground">Created By</dt>
+                <dd className="truncate font-medium text-foreground">
+                  {resolvedCreatorName}
                 </dd>
               </div>
             </div>
@@ -133,7 +128,7 @@ export function TicketDetailDialog({
                 Request Deletion
               </Button>
             )}
-            {onEdit && (
+            {onEdit && ticket.status !== "Resolved" && (
               <Button
                 type="button"
                 onClick={() => {
@@ -151,4 +146,3 @@ export function TicketDetailDialog({
     </Dialog>
   );
 }
-

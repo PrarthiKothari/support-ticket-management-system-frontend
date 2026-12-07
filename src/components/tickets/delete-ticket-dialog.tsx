@@ -6,19 +6,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Ticket } from "@/types/ticket";
 
-interface SoftDeleteDialogProps {
+interface DeleteTicketDialogProps {
   ticket: Ticket | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (ticket: Ticket) => Promise<void>;
 }
 
-export function SoftDeleteDialog({
+export function DeleteTicketDialog({
   ticket,
   open,
   onOpenChange,
   onConfirm,
-}: SoftDeleteDialogProps) {
+}: DeleteTicketDialogProps) {
   const [isDeleting, setIsDeleting] = React.useState(false);
 
   if (!ticket) return null;
@@ -38,13 +38,13 @@ export function SoftDeleteDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Soft Delete Ticket</DialogTitle>
+          <DialogTitle>Delete Ticket</DialogTitle>
           <DialogDescription>
-            Are you sure you want to soft-delete{" "}
+            Are you sure you want to delete{" "}
             <span className="font-medium text-foreground">
               &ldquo;{ticket.title}&rdquo;
             </span>
-            ? It will be hidden from active user and admin views.
+            ? This action will remove it from active views.
           </DialogDescription>
         </DialogHeader>
 
@@ -82,7 +82,7 @@ export function SoftDeleteDialog({
             ) : (
               <>
                 <Trash2 />
-                Confirm Soft Delete
+                Confirm Delete
               </>
             )}
           </Button>
@@ -91,4 +91,3 @@ export function SoftDeleteDialog({
     </Dialog>
   );
 }
-

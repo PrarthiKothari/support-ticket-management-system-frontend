@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter, Roboto_Slab } from "next/font/google";
 import { Navbar } from "@/components/layout/navbar";
+import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -26,12 +27,38 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en"
-      className={cn("h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", inter.variable, robotoSlabHeading.variable)}>
-      <body className="min-h-full flex flex-col">
-        <Navbar />
-        {children}
-        <Toaster position="top-right" richColors />
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={cn(
+        "h-full bg-background",
+        "antialiased",
+        geistSans.variable,
+        geistMono.variable,
+        "font-sans",
+        inter.variable,
+        robotoSlabHeading.variable
+      )}
+    >
+      <body className="relative flex min-h-full flex-col bg-background">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <div className="relative flex flex-1 flex-col bg-muted/75">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_top,oklch(0.511_0.096_186.391/0.16),transparent_65%)]"
+            />
+            <div className="relative z-10 flex flex-1 flex-col">
+              <Navbar />
+              {children}
+            </div>
+          </div>
+          <Toaster position="top-right" richColors />
+        </ThemeProvider>
       </body>
     </html>
   );

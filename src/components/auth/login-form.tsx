@@ -57,6 +57,8 @@ export function LoginForm() {
       toast.success(message, {
         description: `Welcome back, ${user.name}.`,
       });
+      setValues(INITIAL_VALUES);
+      setErrors({});
       router.push(user.role === "ADMIN" ? "/admin" : "/dashboard");
     } catch (error) {
       const description =
@@ -72,7 +74,7 @@ export function LoginForm() {
   }
 
   return (
-    <Card className="bg-card/85 backdrop-blur-md">
+    <Card>
       <CardHeader className="space-y-1">
         <CardTitle className="text-xl">Sign in</CardTitle>
         <CardDescription>
@@ -80,16 +82,21 @@ export function LoginForm() {
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        autoComplete="off"
+        className="flex flex-col gap-6"
+      >
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">Email</Label>
-            <Input 
+            <Input
               id="email"
               name="email"
               type="email"
-              placeholder="person1@gmail.com"
-              autoComplete="email"
+              placeholder="john.doe@example.com"
+              autoComplete="off"
               value={values.email}
               onChange={(e) => handleChange("email", e.target.value)}
               aria-invalid={Boolean(errors.email)}
@@ -106,7 +113,7 @@ export function LoginForm() {
               id="password"
               name="password"
               placeholder="Enter your password"
-              autoComplete="current-password"
+              autoComplete="new-password"
               value={values.password}
               onChange={(e) => handleChange("password", e.target.value)}
               aria-invalid={Boolean(errors.password)}

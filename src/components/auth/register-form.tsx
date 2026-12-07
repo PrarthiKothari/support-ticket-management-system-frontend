@@ -77,7 +77,7 @@ export function RegisterForm() {
   }
 
   return (
-    <Card className="bg-card/85 backdrop-blur-md">
+    <Card>
       <CardHeader className="space-y-1">
         <CardTitle className="text-xl">Create an account</CardTitle>
         <CardDescription>
@@ -85,7 +85,12 @@ export function RegisterForm() {
         </CardDescription>
       </CardHeader>
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        autoComplete="off"
+        className="flex flex-col gap-6"
+      >
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="name">Full Name</Label>
@@ -93,8 +98,8 @@ export function RegisterForm() {
               id="name"
               name="name"
               type="text"
-              placeholder="Prarthi Kothari"
-              autoComplete="name"
+              placeholder="John Doe"
+              autoComplete="off"
               maxLength={100}
               value={values.name}
               onChange={(e) => handleChange("name", e.target.value)}
@@ -112,8 +117,8 @@ export function RegisterForm() {
               id="email"
               name="email"
               type="email"
-              placeholder="prarthi@gmail.com"
-              autoComplete="email"
+              placeholder="john.doe@example.com"
+              autoComplete="off"
               value={values.email}
               onChange={(e) => handleChange("email", e.target.value)}
               aria-invalid={Boolean(errors.email)}

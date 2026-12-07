@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, LogOut, Shield, TicketCheck } from "lucide-react";
 import { toast } from "sonner";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { logoutUser } from "@/services/auth.service";
@@ -25,6 +26,7 @@ export function Navbar() {
       toast.info("Signed out", { description });
     }
     router.push("/login");
+    router.refresh();
   }
 
   const dashboardHref = user?.role === "ADMIN" ? "/admin" : "/dashboard";
@@ -39,10 +41,11 @@ export function Navbar() {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs">
             <TicketCheck className="size-4" />
           </span>
-          <span className="truncate">Support Ticket System</span>
+          <span className="truncate">Support Ticket Management System</span>
         </Link>
 
         <nav className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
           {user ? (
             <>
               <Button
@@ -75,7 +78,13 @@ export function Navbar() {
           ) : (
             <>
               <Button
-                variant={pathname === "/login" ? "secondary" : "ghost"}
+                variant={
+                  pathname === "/register"
+                    ? "default"
+                    : pathname === "/login"
+                      ? "secondary"
+                      : "ghost"
+                }
                 size="sm"
                 asChild
               >

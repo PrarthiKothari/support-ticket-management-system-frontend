@@ -33,15 +33,30 @@ function asNullableString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
-function normalizeTicket(raw: unknown): Ticket {
+function normalizeTicket(
+  raw: unknown,
+  userNamesById?: Map<string, string>
+): Ticket {
   const item = raw as Record<string, unknown>;
+  const userId = String(item.userId ?? "");
+  const nestedUser =
+    item.user && typeof item.user === "object"
+      ? (item.user as Record<string, unknown>)
+      : null;
+  const creatorName =
+    asNullableString(nestedUser?.name) ??
+    asNullableString(item.creatorName) ??
+    userNamesById?.get(userId) ??
+    undefined;
+
   return {
     id: String(item.id ?? ""),
     title: String(item.title ?? ""),
     description: String(item.description ?? ""),
     status: item.status as TicketStatus,
     priority: item.priority as TicketPriority,
-    userId: String(item.userId ?? ""),
+    userId,
+    creatorName,
     deleteRequested: Boolean(item.deleteRequested),
     deleteReason: asNullableString(item.deleteReason),
     deleteRequestedAt: asNullableString(item.deleteRequestedAt),
@@ -70,9 +85,12 @@ function buildTicketQuery(params: TicketQueryParams) {
 
 function mapPaginatedResponse(
   raw: BackendTicketsPageResponse | undefined,
-  deleteRequestedCount = 0
+  deleteRequestedCount = 0,
+  userNamesById?: Map<string, string>
 ): PaginatedTicketsResponse {
-  const data = Array.isArray(raw?.data) ? raw.data.map(normalizeTicket) : [];
+  const data = Array.isArray(raw?.data)
+    ? raw.data.map((item) => normalizeTicket(item, userNamesById))
+    : [];
   const open = raw?.statusCounts?.Open ?? 0;
   const inProgress = raw?.statusCounts?.["In Progress"] ?? 0;
   const resolved = raw?.statusCounts?.Resolved ?? 0;
@@ -244,7 +262,7 @@ export async function requestTicketDeletion(
 export async function getAllTickets(
   params: TicketQueryParams
 ): Promise<PaginatedTicketsResponse> {
-  const [adminResult, deleteRequestsResult] = await Promise.all([
+  const [adminResult, deleteRequestsResult, usersResult] = await Promise.all([
     executeApiRequest(
       () =>
         api.GET("/tickets/admin", {
@@ -256,16 +274,32 @@ export async function getAllTickets(
       () => api.GET("/tickets/delete-requests"),
       "Failed to load deletion requests."
     ),
+    api.GET("/users").catch(() => null),
   ]);
 
+  const userNamesById = new Map<string, string>();
+  if (usersResult && Array.isArray(usersResult.data)) {
+    for (const user of usersResult.data) {
+      if (user.id && user.name) {
+        userNamesById.set(user.id, user.name);
+      }
+    }
+  }
+
   const deleteRequests = Array.isArray(deleteRequestsResult.data)
-    ? deleteRequestsResult.data.map(normalizeTicket)
+    ? deleteRequestsResult.data.map((item) =>
+        normalizeTicket(item, userNamesById)
+      )
     : [];
 
   const adminBody = adminResult.data as unknown as
     | BackendTicketsPageResponse
     | undefined;
-  const adminPage = mapPaginatedResponse(adminBody, deleteRequests.length);
+  const adminPage = mapPaginatedResponse(
+    adminBody,
+    deleteRequests.length,
+    userNamesById
+  );
 
   if (params.deletionRequestsOnly) {
     const filteredPage = filterSortPaginateTickets(deleteRequests, params);
@@ -298,10 +332,10 @@ export async function updateTicketStatus(
   return normalizeTicket(result.data);
 }
 
-export async function softDeleteTicket(
+export async function deleteTicket(
   ticketId: string
 ): Promise<{ message: string }> {
-  const result = await executeApiRequest(
+  await executeApiRequest(
     () =>
       api.DELETE("/tickets/{id}", {
         params: { path: { id: ticketId } },
@@ -309,6 +343,5 @@ export async function softDeleteTicket(
     "Failed to delete ticket."
   );
 
-  const body = result.data as unknown as { message?: string } | undefined;
-  return { message: body?.message ?? "Ticket soft deleted successfully" };
+  return { message: "Ticket deleted successfully." };
 }

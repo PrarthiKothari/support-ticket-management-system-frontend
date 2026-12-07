@@ -169,6 +169,12 @@ export function UserDashboard() {
   }
 
   function openEditDialog(ticket: Ticket) {
+    if (ticket.status === "Resolved") {
+      toast.error("Cannot edit resolved ticket", {
+        description: "Resolved tickets cannot be edited.",
+      });
+      return;
+    }
     setEditingTicket(ticket);
     setFormOpen(true);
   }
@@ -422,8 +428,13 @@ export function UserDashboard() {
                             variant="ghost"
                             size="icon-sm"
                             onClick={() => openEditDialog(ticket)}
+                            disabled={ticket.status === "Resolved"}
                             aria-label={`Edit ${ticket.title}`}
-                            title="Edit ticket"
+                            title={
+                              ticket.status === "Resolved"
+                                ? "Resolved tickets cannot be edited"
+                                : "Edit ticket"
+                            }
                           >
                             <Pencil />
                           </Button>
@@ -478,6 +489,7 @@ export function UserDashboard() {
 
       <TicketDetailDialog
         ticket={viewingTicket}
+        creatorName={user.name}
         open={Boolean(viewingTicket)}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setViewingTicket(null);

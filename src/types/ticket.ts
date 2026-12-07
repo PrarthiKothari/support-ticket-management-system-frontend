@@ -9,6 +9,7 @@ export interface Ticket {
   status: TicketStatus;
   priority: TicketPriority;
   userId: string;
+  creatorName?: string;
   deleteRequested: boolean;
   deleteReason: string | null;
   deleteRequestedAt: string | null;

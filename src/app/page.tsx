@@ -26,7 +26,7 @@ const HIGHLIGHTS = [
 
 export default function HomePage() {
   return (
-    <div className="flex flex-1 flex-col bg-background">
+    <div className="flex flex-1 flex-col">
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-16 sm:px-6">
         <section className="mx-auto flex max-w-2xl flex-col items-center text-center">
           <span className="mb-4 inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
