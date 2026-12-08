@@ -95,7 +95,7 @@ The frontend runs on **`http://localhost:3001`** and expects the backend API to 
 
 - **Node.js** `20+` and **npm**
 - **PostgreSQL** running locally (or accessible via your backend configuration)
-- The **Support Ticket Management System Backend** (NestJS + TypeORM)
+- The **Support Ticket Management System Backend** (NestJS + TypeORM) ([GitHub Link](https://github.com/PrarthiKothari/support-ticket-management-system))
 
 ### 2. Start the Backend & Database First
 
